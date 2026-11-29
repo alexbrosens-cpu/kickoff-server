@@ -5,200 +5,141 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>KICKOFF - Football Minigames</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#101b2d;color:white;font-family:Arial,sans-serif}
-header{padding:22px 7%;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #29364a}
-.logo{font-size:27px;font-weight:900;color:#b7f34a}
-nav a{color:white;text-decoration:none;margin-left:20px}
-main{max-width:1100px;margin:auto;padding:45px 20px}
-h1{font-size:48px;margin-bottom:8px}
-h1 span{color:#b7f34a}
-p{color:#b7c1d0}
-.panel{background:#1b2940;border-radius:16px;padding:24px;margin:25px 0}
-input{padding:13px;border:0;border-radius:8px;margin:5px;width:210px}
-button{background:#b7f34a;color:#101b2d;border:0;border-radius:8px;padding:13px 18px;font-weight:bold;cursor:pointer;margin:5px}
-button:hover{opacity:.85}
-.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:15px}
-.game{background:#1b2940;padding:22px;border-radius:14px;min-height:130px}
-.game h3{margin:8px 0}
-#status{color:#b7f34a;font-weight:bold}
-#players{padding-left:20px}
-</style>
-</head>
-<body>
-<header>
-<div class="logo">⚽ KICKOFF</div>
-<nav><a href="#home">Home</a><a href="#games">Games</a><a href="#multiplayer">Multiplayer</a></nav>
-</header>
-
-<main id="home">
-<h1>FOOTBALL <span>MINIGAMES.</span></h1>
-<p>Play football. Challenge friends. Become a legend.</p>
-
-<section class="panel" id="multiplayer">
-<h2>🌍 Multiplayer</h2>
-<p id="status">Verbinden met KICKOFF-server...</p>
-<input id="name" maxlength="16" placeholder="Jouw spelersnaam">
-<br>
-<button onclick="createRoom()">Maak een kamer</button>
-<input id="roomCode" maxlength="6" placeholder="Kamercode">
-<button onclick="joinRoom()">Doe mee</button>
-<button onclick="randomMatch()">Random wedstrijd</button>
-<div id="lobby" hidden>
-<h3>Jouw kamer: <span id="code"></span></h3>
-<ul id="players"></ul>
-<button onclick="ready()">Ik ben klaar!</button>
-<button onclick="leaveRoom()">Verlaat kamer</button>
-</div>
-</section>
-
-<h2 id="games">⚽ Alle games</h2>
-<div class="games">
-<div class="game"><h3>⚽ Football Bingo</h3><p>Test je voetbalkennis.</p><button onclick="selectGame('Football Bingo')">Spelen</button></div>
-<div class="game"><h3>🧠 Football Quiz</h3><p>Hoeveel weet jij?</p><button onclick="selectGame('Football Quiz')">Spelen</button></div>
-<div class="game"><h3>🛣️ Career Path</h3><p>Raad de voetbalcarrière.</p><button onclick="selectGame('Career Path')">Spelen</button></div>
-<div class="game"><h3>❌ Tic Tac Toe</h3><p>Voetbalversie van boter-kaas-en-eieren.</p><button onclick="selectGame('Tic Tac Toe')">Spelen</button></div>
-<div class="game"><h3>🔤 Football Wordle</h3><p>Raad de voetballer.</p><button onclick="selectGame('Football Wordle')">Spelen</button></div>
-<div class="game"><h3>📊 Higher or Lower</h3><p>Vergelijk voetbalstatistieken.</p><button onclick="selectGame('Higher or Lower')">Spelen</button></div>
-<div class="game"><h3>🏟️ Stadiums</h3><p>Herken voetbalstadions.</p><button onclick="selectGame('Stadiums')">Spelen</button></div>
-<div class="game"><h3>🧩 Football Memory</h3><p>Test je geheugen.</p><button onclick="selectGame('Football Memory')">Spelen</button></div>
-</div>
-<section class="panel">
-<h2 id="gameTitle">Kies een minigame</h2>
-<p id="gameInfo">Selecteer hierboven een spel om te beginnen.</p>
-</section>
-</main>
-
-<script src="/socket.io/socket.io.js"></script>
-<script>
-const socket = io();
-let currentGame = "";
-
-const statusText = document.getElementById("status");
-
-socket.on("connect", () => {
- statusText.textContent = "Verbonden met KICKOFF!";
-});
-socket.on("connect_error", () => {
- statusText.textContent = "Kan geen verbinding maken met de server.";
-});
-socket.on("disconnect", () => {
- statusText.textContent = "Verbinding verbroken.";
-});
-socket.on("room:created", data => {
- showLobby(data.code);
-});
-socket.on("room:update", room => {
- showLobby(room.code, room.players);
-});
-socket.on("matchmaking:waiting", () => {
- statusText.textContent = "Zoeken naar een tegenstander...";
-});
-socket.on("matchmaking:found", data => {
- showLobby(data.code, data.players);
- statusText.textContent = "Tegenstander gevonden!";
-});
-socket.on("game:start", () => {
- statusText.textContent = "De wedstrijd is begonnen!";
-});
-socket.on("error:message", message => {
- alert(message);
-});
-
-function playerName() {
- return document.getElementById("name").value.trim() || "Speler";
-}
-function createRoom() {
- socket.emit("room:create", {name:playerName()});
-}
-function joinRoom() {
- const code = document.getElementById("roomCode").value.trim();
- socket.emit("room:join", {code,name:playerName()});
-}
-function randomMatch() {
- socket.emit("matchmaking:join", {name:playerName()});
-}
-function ready() {
- socket.emit("player:ready", true);
- statusText.textContent = "Je bent klaar!";
-}
-function leaveRoom() {
- socket.emit("room:leave");
- document.getElementById("lobby").hidden = true;
-}
-function showLobby(code, players=[]) {
- document.getElementById("lobby").hidden = false;
- document.getElementById("code").textContent = code;
- document.getElementById("players").innerHTML =
- players.map(p => `<li>${escapeText(p.name)} ${p.ready ? "✓" : "..."}</li>`).join("");
-}
-function escapeText(value) {
- const el = document.createElement("span");
- el.textContent = value;
- return el.innerHTML;
-}
-function selectGame(game) {
- currentGame = game;
- document.getElementById("gameTitle").textContent = game;
- document.getElementById("gameInfo").textContent =
- "Je hebt " + game + " gekozen. De volledige spelmodus bouwen we hierna.";
-}
-</script>
-</body>
-</html>
-
-<section id="soccerwiki">
-  <h2>SoccerWiki Database</h2>
-
-  <input
-    type="text"
-    id="sw-search"
-    placeholder="Zoek een speler, club, competitie..."
-  >
-
-  <select id="sw-category">
-    <option value="PlayerData">Spelers</option>
-    <option value="ClubData">Clubs</option>
-    <option value="LeagueData">Competities</option>
-    <option value="CupData">Bekers</option>
-    <option value="StadiumData">Stadions</option>
-    <option value="ManagerData">Managers</option>
-    <option value="InternationalData">Landen</option>
-    <option value="InternationalCupData">Internationale bekers</option>
-    <option value="AwardData">Prijzen</option>
-  </select>
-
-  <p id="sw-status">Database wordt geladen...</p>
-  <div id="sw-results"></div>
-</section>
 
 <style>
-#soccerwiki {
-  max-width: 1000px;
-  margin: 30px auto;
-  padding: 20px;
-  color: #fff;
-  background: #17231e;
-  border-radius: 12px;
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #101b2d;
+  color: white;
   font-family: Arial, sans-serif;
 }
 
-#soccerwiki h2 {
-  margin-top: 0;
+header {
+  padding: 22px 7%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+  border-bottom: 1px solid #29364a;
 }
 
-#sw-search,
-#sw-category {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 13px;
-  margin: 7px 0;
-  border: 1px solid #53675c;
-  border-radius: 7px;
-  background: #26372e;
+.logo {
+  font-size: 27px;
+  font-weight: 900;
+  color: #b7f34a;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+nav a {
   color: white;
-  font-size: 16px;
+  text-decoration: none;
+}
+
+nav a:hover {
+  color: #b7f34a;
+}
+
+main {
+  max-width: 1100px;
+  margin: auto;
+  padding: 45px 20px;
+}
+
+h1 {
+  font-size: clamp(32px, 7vw, 48px);
+  margin-bottom: 8px;
+}
+
+h1 span {
+  color: #b7f34a;
+}
+
+p {
+  color: #b7c1d0;
+}
+
+.panel {
+  background: #1b2940;
+  border-radius: 16px;
+  padding: 24px;
+  margin: 25px 0;
+}
+
+input, select {
+  padding: 13px;
+  border: 0;
+  border-radius: 8px;
+  margin: 5px;
+  background: #26364d;
+  color: white;
+  max-width: 100%;
+}
+
+input {
+  width: 210px;
+}
+
+button {
+  background: #b7f34a;
+  color: #101b2d;
+  border: 0;
+  border-radius: 8px;
+  padding: 13px 18px;
+  font-weight: bold;
+  cursor: pointer;
+  margin: 5px;
+}
+
+button:hover {
+  opacity: .85;
+}
+
+.games {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 15px;
+}
+
+.game {
+  background: #1b2940;
+  padding: 22px;
+  border-radius: 14px;
+  min-height: 130px;
+}
+
+.game h3 {
+  margin: 8px 0;
+}
+
+#status {
+  color: #b7f34a;
+  font-weight: bold;
+}
+
+#players {
+  padding-left: 20px;
+}
+
+#soccerwiki input,
+#soccerwiki select {
+  width: 100%;
+  max-width: 500px;
+  margin: 7px 0;
+}
+
+#sw-status {
+  color: #b7f34a;
+  font-weight: bold;
 }
 
 #sw-results {
@@ -212,9 +153,9 @@ function selectGame(game) {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px;
-  background: #26372e;
-  border-radius: 9px;
+  padding: 13px;
+  background: #26364d;
+  border-radius: 10px;
   min-width: 0;
 }
 
@@ -230,113 +171,437 @@ function selectGame(game) {
 
 .sw-card small {
   display: block;
-  color: #b7c8bd;
+  color: #b7c1d0;
   margin-top: 5px;
 }
 
-#sw-status {
-  color: #b7c8bd;
+#sw-results button {
+  margin-top: 15px;
+}
+
+@media(max-width: 600px) {
+  header {
+    padding: 18px;
+  }
+
+  main {
+    padding: 25px 15px;
+  }
+
+  input {
+    width: 100%;
+    margin: 7px 0;
+  }
 }
 </style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">⚽ KICKOFF</div>
+
+  <nav>
+    <a href="#home">Home</a>
+    <a href="#games">Games</a>
+    <a href="#multiplayer">Multiplayer</a>
+    <a href="#soccerwiki">SoccerWiki</a>
+  </nav>
+</header>
+
+<main id="home">
+
+  <h1>FOOTBALL <span>MINIGAMES.</span></h1>
+  <p>Play football. Challenge friends. Become a legend.</p>
+
+  <!-- MULTIPLAYER -->
+
+  <section class="panel" id="multiplayer">
+    <h2>🌍 Multiplayer</h2>
+
+    <p id="status">Verbinden met KICKOFF-server...</p>
+
+    <input id="name" maxlength="16" placeholder="Jouw spelersnaam">
+
+    <br>
+
+    <button onclick="createRoom()">Maak een kamer</button>
+
+    <input id="roomCode" maxlength="6" placeholder="Kamercode">
+
+    <button onclick="joinRoom()">Doe mee</button>
+
+    <button onclick="randomMatch()">Random wedstrijd</button>
+
+    <div id="lobby" hidden>
+      <h3>Jouw kamer: <span id="code"></span></h3>
+      <ul id="players"></ul>
+
+      <button onclick="ready()">Ik ben klaar!</button>
+      <button onclick="leaveRoom()">Verlaat kamer</button>
+    </div>
+  </section>
+
+  <!-- GAMES -->
+
+  <h2 id="games">⚽ Alle games</h2>
+
+  <div class="games">
+
+    <div class="game">
+      <h3>⚽ Football Bingo</h3>
+      <p>Test je voetbalkennis.</p>
+      <button onclick="selectGame('Football Bingo')">Spelen</button>
+    </div>
+
+    <div class="game">
+      <h3>🧠 Football Quiz</h3>
+      <p>Hoeveel weet jij?</p>
+      <button onclick="selectGame('Football Quiz')">Spelen</button>
+    </div>
+
+    <div class="game">
+      <h3>🛣️ Career Path</h3>
+      <p>Raad de voetbalcarrière.</p>
+      <button onclick="selectGame('Career Path')">Spelen</button>
+    </div>
+
+    <div class="game">
+      <h3>❌ Tic Tac Toe</h3>
+      <p>Voetbalversie van boter-kaas-en-eieren.</p>
+      <button onclick="selectGame('Tic Tac Toe')">Spelen</button>
+    </div>
+
+    <div class="game">
+      <h3>🔤 Football Wordle</h3>
+      <p>Raad de voetballer.</p>
+      <button onclick="selectGame('Football Wordle')">Spelen</button>
+    </div>
+
+    <div class="game">
+      <h3>📊 Higher or Lower</h3>
+      <p>Vergelijk voetbalstatistieken.</p>
+      <button onclick="selectGame('Higher or Lower')">Spelen</button>
+    </div>
+
+    <div class="game">
+      <h3>🏟️ Stadiums</h3>
+      <p>Herken voetbalstadions.</p>
+      <button onclick="selectGame('Stadiums')">Spelen</button>
+    </div>
+
+    <div class="game">
+      <h3>🧩 Football Memory</h3>
+      <p>Test je geheugen.</p>
+      <button onclick="selectGame('Football Memory')">Spelen</button>
+    </div>
+
+  </div>
+
+  <section class="panel">
+    <h2 id="gameTitle">Kies een minigame</h2>
+    <p id="gameInfo">Selecteer hierboven een spel om te beginnen.</p>
+  </section>
+
+  <!-- SOCCERWIKI -->
+
+  <section class="panel" id="soccerwiki">
+
+    <h2>🌍 SoccerWiki Database</h2>
+
+    <p>
+      Doorzoek de voetbalwereld met de SoccerWiki-database.
+    </p>
+
+    <input
+      id="sw-search"
+      type="search"
+      placeholder="Zoek een speler, club, competitie..."
+    >
+
+    <select id="sw-category">
+      <option value="PlayerData">⚽ Spelers</option>
+      <option value="ClubData">🏟️ Clubs</option>
+      <option value="LeagueData">🏆 Competities</option>
+      <option value="CupData">🥇 Bekers</option>
+      <option value="StadiumData">🏟️ Stadions</option>
+      <option value="ManagerData">👔 Managers</option>
+      <option value="InternationalData">🌍 Landen</option>
+      <option value="InternationalCupData">🌐 Internationale bekers</option>
+      <option value="AwardData">🎖️ Prijzen</option>
+    </select>
+
+    <p id="sw-status">Database wordt geladen...</p>
+
+    <div id="sw-results"></div>
+
+  </section>
+
+</main>
+
+<!-- SOCKET.IO -->
+
+<script src="/socket.io/socket.io.js"></script>
 
 <script>
+
+// MULTIPLAYER
+
+let currentGame = "";
+
+const statusText = document.getElementById("status");
+
+let socket = null;
+
+if (typeof io === "function") {
+
+  socket = io();
+
+  socket.on("connect", () => {
+    statusText.textContent = "Verbonden met KICKOFF!";
+  });
+
+  socket.on("connect_error", () => {
+    statusText.textContent = "Kan geen verbinding maken met de server.";
+  });
+
+  socket.on("disconnect", () => {
+    statusText.textContent = "Verbinding verbroken.";
+  });
+
+  socket.on("room:created", data => {
+    showLobby(data.code);
+  });
+
+  socket.on("room:update", room => {
+    showLobby(room.code, room.players);
+  });
+
+  socket.on("matchmaking:waiting", () => {
+    statusText.textContent = "Zoeken naar een tegenstander...";
+  });
+
+  socket.on("matchmaking:found", data => {
+    showLobby(data.code, data.players);
+    statusText.textContent = "Tegenstander gevonden!";
+  });
+
+  socket.on("game:start", () => {
+    statusText.textContent = "De wedstrijd is begonnen!";
+  });
+
+  socket.on("error:message", message => {
+    alert(message);
+  });
+
+} else {
+  statusText.textContent = "Multiplayer-script niet beschikbaar.";
+}
+
+function playerName() {
+  return document.getElementById("name").value.trim() || "Speler";
+}
+
+function createRoom() {
+  if (!socket || !socket.connected) {
+    statusText.textContent = "Geen verbinding met de server.";
+    return;
+  }
+
+  socket.emit("room:create", {name: playerName()});
+}
+
+function joinRoom() {
+  if (!socket || !socket.connected) {
+    statusText.textContent = "Geen verbinding met de server.";
+    return;
+  }
+
+  const code = document.getElementById("roomCode").value.trim();
+
+  if (!code) {
+    alert("Vul eerst een kamercode in.");
+    return;
+  }
+
+  socket.emit("room:join", {code, name: playerName()});
+}
+
+function randomMatch() {
+  if (!socket || !socket.connected) {
+    statusText.textContent = "Geen verbinding met de server.";
+    return;
+  }
+
+  socket.emit("matchmaking:join", {name: playerName()});
+}
+
+function ready() {
+  if (!socket || !socket.connected) return;
+
+  socket.emit("player:ready", true);
+  statusText.textContent = "Je bent klaar!";
+}
+
+function leaveRoom() {
+  if (socket) socket.emit("room:leave");
+
+  document.getElementById("lobby").hidden = true;
+}
+
+function showLobby(code, players = []) {
+  document.getElementById("lobby").hidden = false;
+  document.getElementById("code").textContent = code;
+
+  const list = document.getElementById("players");
+  list.replaceChildren();
+
+  players.forEach(player => {
+    const li = document.createElement("li");
+    li.textContent = player.name + (player.ready ? " ✓" : " ...");
+    list.appendChild(li);
+  });
+}
+
+// MINIGAMES
+
+function selectGame(game) {
+  currentGame = game;
+
+  document.getElementById("gameTitle").textContent = game;
+
+  document.getElementById("gameInfo").textContent =
+    "Je hebt " + game + " gekozen. De volledige spelmodus bouwen we hierna.";
+}
+
+// SOCCERWIKI
+
 let soccerWiki = null;
 
-const searchInput = document.getElementById("sw-search");
-const categoryInput = document.getElementById("sw-category");
-const results = document.getElementById("sw-results");
-const statusText = document.getElementById("sw-status");
+const swSearch = document.getElementById("sw-search");
+const swCategory = document.getElementById("sw-category");
+const swResults = document.getElementById("sw-results");
+const swStatus = document.getElementById("sw-status");
 
 async function loadSoccerWiki() {
+
   try {
-    const response = await fetch("./soccerwiki.json");
+
+    const response = await fetch("/soccerwiki.json");
 
     if (!response.ok) {
-      throw new Error("JSON-bestand niet gevonden");
+      throw new Error("Databasebestand niet gevonden.");
     }
 
     soccerWiki = await response.json();
 
-    statusText.textContent =
-      "Database geladen. Zoek in de SoccerWiki-database.";
+    swStatus.textContent = "SoccerWiki database geladen!";
 
-    showResults();
+    showSoccerWikiResults();
+
   } catch (error) {
-    statusText.textContent =
-      "Fout bij laden: " + error.message +
-      ". Controleer of soccerwiki.json in de juiste map staat.";
+
+    swStatus.textContent =
+      "Database kon niet worden geladen: " + error.message;
+
   }
+
 }
 
-function showResults() {
+function showSoccerWikiResults() {
+
   if (!soccerWiki) return;
 
-  const category = categoryInput.value;
-  const query = searchInput.value.trim().toLowerCase();
+  const category = swCategory.value;
+  const query = swSearch.value.trim().toLowerCase();
 
   const data = soccerWiki[category] || [];
 
   const matches = data.filter(item => {
+
     const searchableText = [
       item.Forename,
       item.Surname,
       item.Name,
       item.ShortName,
       item.ID
-    ].filter(value => value !== undefined)
-     .join(" ")
-     .toLowerCase();
+    ]
+    .filter(value => value !== undefined && value !== null)
+    .join(" ")
+    .toLowerCase();
 
     return searchableText.includes(query);
+
   });
+
+  swResults.replaceChildren();
 
   const visible = matches.slice(0, 60);
 
-  results.replaceChildren();
-
-  statusText.textContent =
+  swStatus.textContent =
     matches.length + " resultaten gevonden" +
-    (matches.length > 60 ? " (eerste 60 getoond)" : "");
+    (matches.length > 60 ? " — eerste 60 getoond." : "");
 
   if (visible.length === 0) {
-    results.textContent = "Geen resultaten gevonden.";
+    swResults.textContent = "Geen resultaten gevonden.";
     return;
   }
 
   visible.forEach(item => {
+
     const card = document.createElement("article");
     card.className = "sw-card";
 
     if (item.ImageURL) {
+
       const image = document.createElement("img");
+
       image.src = item.ImageURL;
       image.alt = "";
       image.loading = "lazy";
       image.onerror = () => image.remove();
+
       card.appendChild(image);
+
     }
 
     const details = document.createElement("div");
 
     const name = document.createElement("strong");
+
     name.textContent =
       [item.Forename, item.Surname].filter(Boolean).join(" ") ||
       item.Name ||
       "Onbekend";
 
     const extra = document.createElement("small");
+
     extra.textContent =
       (item.ShortName ? item.ShortName + " · " : "") +
       "ID: " + item.ID;
 
-    details.append(name, extra);
+    details.appendChild(name);
+    details.appendChild(extra);
+
     card.appendChild(details);
-    results.appendChild(card);
+    swResults.appendChild(card);
+
   });
+
 }
 
-searchInput.addEventListener("input", showResults);
-categoryInput.addEventListener("change", showResults);
+let searchTimer;
+
+swSearch.addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(showSoccerWikiResults, 200);
+});
+
+swCategory.addEventListener("change", showSoccerWikiResults);
 
 loadSoccerWiki();
+
 </script>
+
+</body>
+</html>
